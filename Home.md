@@ -9,5 +9,3 @@
 - [[Verification]] — Functional verification, simulation infrastructure, testbenches, assertions, coverage analysis, and regression testing.
 
 - [[Physical Design]] — ASIC implementation including synthesis, floorplanning, power planning, place-and-route, timing closure, physical verification, and tapeout.
-
-- [[CAD]] — Development and maintenance of EDA flows, automation scripts, build infrastructure, design methodology, PDK integration, and tooling to improve engineering productivity.

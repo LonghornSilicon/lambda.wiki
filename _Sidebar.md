@@ -13,4 +13,3 @@
     - [Timing Closure](Timing-Closure)
     - [Signoff](Signoff)
     - [Tapeout Checklist](Tapeout-Checklist)
-  - [CAD](CAD)
