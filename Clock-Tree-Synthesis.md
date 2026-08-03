@@ -176,32 +176,4 @@ set_db cts_route_type_trunk clk_rule
 
 ---
 
-# Longhorn Silicon Notes
-
-- **MatE is thousands of flops in a regular grid.** That's the ideal case for a structured tree — an H-tree or a spine over the array maps naturally onto the array's own regularity. Don't let CTS build an irregular tree over a regular array.
-- **Insertion delay scales with array size.** A large MatE array means a physically large clock span. If skew becomes the frequency limiter, the answer may be a more compact array floorplan rather than more CTS effort.
-- **The MatE↔VECU loop is a useful-skew opportunity.** If the softmax round trip is critical, CCOpt can borrow time from an adjacent stage — but only if the launch and capture flops are physically close. Plan for it in [[Placement]].
-- **KVE may run on its own clock.** If the cache engine and compute array are in different domains, declare them asynchronous and let CTS build independent trees. Keep the domains physically separate — interleaved domains produce bad trees in both.
-- **Clock gating is high-value here.** Decode attention alternates between memory-bound and compute-bound phases, so the MatE array is idle a meaningful fraction of the time. Gate it. Use real activity traces from [[Verification]] to find the opportunities.
-- **Precision mode affects clock power.** INT8 tiles activate different datapath slices than FP16; check clock power in both modes.
-
-## Student tapeout notes
-
-- **GF180MCU (SSCS Chipathon)** — a mature node with relatively slow clocks, so skew is less punishing in absolute terms. But clock buffer selection is limited and routing layers are few; keep the tree simple and don't chase aggressive skew targets.
-- **Sky130** — good for learning the CTS loop quickly with open tools.
-- **OpenROAD equivalent** — the `cts` module wraps TritonCTS. `CTS_TARGET_SKEW`, `CTS_CLK_BUFFER_LIST`, and `CTS_ROOT_BUFFER` in OpenLane map onto the Innovus settings above. It builds a tree but does not do concurrent datapath optimization, so expect to do more manual [[Timing Closure]] work than CCOpt would require.
-- **Practical advice** — run CTS on a small block first and read `report_clock_trees -summary` carefully. Understanding one real tree teaches more than any amount of theory about H-trees.
-
----
-
-# References
-
-- **Cadence *Innovus User Guide*, CCOpt chapters** — authoritative for `ccopt_design` and the clock tree spec
-- **Cadence CCOpt technical papers** — explain why concurrent clock-datapath optimization beats sequential CTS
-- **Kahng, Lienig, Markov, Hu — *VLSI Physical Design*** — clock network synthesis fundamentals, including H-tree and zero-skew algorithms
-- **Friedman, "Clock Distribution Networks in Synchronous Digital Integrated Circuits," *Proc. IEEE* (2001)** — the classic survey; still the best single reference on the topic
-- **OpenROAD `cts` / TritonCTS docs** — open-source CTS you can read and modify
-
----
-
 *See also:* [[Placement]] · [[Routing]] · [[Timing Closure]] · [[Design Constraints]] · [[Physical Design]]

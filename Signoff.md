@@ -32,7 +32,7 @@ flowchart LR
     style F fill:#2d6a9f,color:#fff
 ```
 
-Note this is an **all-Cadence** chamber: Pegasus for DRC/LVS, Tempus for STA, Voltus for power integrity, Quantus for extraction. Calibre and PrimeTime are not installed.
+The tools named here are the Cadence signoff set: Pegasus for DRC/LVS, Tempus for STA, Voltus for power integrity, Quantus for extraction. Equivalent checks exist in every vendor's toolchain.
 
 ---
 
@@ -174,37 +174,6 @@ LEC (Cadence Conformal) proves the final gate-level netlist is logically equival
 - **Archive everything** — decks, tool versions, logs, reports, waivers, and the database. Reproducibility matters when something surfaces months later.
 - **Never waive something you don't understand.** If you can't explain why a violation is safe, it isn't.
 - **Freeze the design before signoff.** Late ECOs invalidate completed checks and are the classic source of tapeout mistakes.
-
----
-
-# Longhorn Silicon Notes
-
-- **Dense regular arrays hit density rules at both ends.** MatE's PE array is uniformly dense and may exceed max metal density locally; the surrounding regions may fall below minimum. Both need fill attention.
-- **Dynamic IR is the check to watch.** A systolic array at high utilization is a sustained, uniform current draw — exactly the case static analysis under-reports. Get a real activity trace from a decode workload, not a synthetic one.
-- **Both precision modes need signing off.** INT8 and FP16 produce different switching profiles and potentially different critical paths. Signing off only one mode is signing off half a chip.
-- **SRAM macro LVS is a frequent failure point.** KVE bank power and ground pins must be explicitly connected; the router does not always reach every macro pin. Check them individually.
-- **Clock domain crossings between KVE and MatE** must be correctly declared or STA coverage will be misleading.
-- **LEC across the ACU** — the precision controller's mode muxing is exactly the kind of structure implementation tools like to restructure. Expect to spend time here.
-
-## Student tapeout notes
-
-- **GF180MCU (SSCS Chipathon)** — signoff is the hard gate for a shuttle. The foundry/shuttle organiser will require clean DRC and LVS before accepting the GDSII, and the deadline is fixed. Budget real calendar time: first-time DRC closure on a student design routinely takes longer than routing did. Full-chip assembly including the padring lives in `chip/pdk/gf180/`.
-- **Sky130** — the best place to practise the DRC/LVS loop, since the open decks run locally with fast turnaround.
-- **N16FFC** — advanced-node signoff adds multi-patterning colouring checks and much stricter EM rules. Assume the open-PDK signoff experience under-prepares you.
-- **Open-source equivalents** — Magic for DRC, Netgen for LVS, KLayout for DRC and GDS viewing. OpenLane runs these automatically at the end of the flow. The concepts map directly onto Pegasus, though the rule decks and error messages differ.
-- **Practical advice** — run DRC on your very first routed block, however small. Learning to read a violation report and locate the geometry in a layout viewer is a skill that takes a few hours to acquire and saves weeks later.
-
----
-
-# References
-
-- **Cadence *Pegasus Verification System* documentation** — DRC/LVS in our chamber flow
-- **Cadence *Tempus* and *Voltus* user guides** — signoff STA and power integrity
-- **Cadence *Quantus* documentation** — extraction and SPEF
-- **Cadence *Conformal* documentation** — logical equivalence checking
-- **Foundry design rule manual and LVS deck documentation** — the actual rules; irreplaceable
-- **Magic / Netgen / KLayout documentation** — the open-source signoff path used by our Sky130 and GF180 flows
-- **Bhasker & Chadha — *Static Timing Analysis for Nanometer Designs*** — the STA side of signoff
 
 ---
 

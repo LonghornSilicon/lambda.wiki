@@ -181,32 +181,4 @@ Power intent is captured in **UPF (Unified Power Format)** and must match the ph
 
 ---
 
-# Longhorn Silicon Notes
-
-Lambda's power profile is unusual and worth planning for deliberately.
-
-- **MatE is a sustained hotspot.** A systolic array at high utilization switches nearly every PE every cycle — dense, uniform, continuous current draw. This is exactly the dynamic IR case. Densify the grid over the MatE region and budget decap generously around it.
-- **KV SRAM draws in bursts.** Memory access current is spiky and correlated across banks. Macro rings on every KVE bank, and decap near them.
-- **Mixed precision changes the load.** The INT8/FP16 precision controller means power density shifts with mode — INT8 tiles switch more MACs per watt. Run rail analysis for **both** modes; the worst case may not be the one you expect.
-- **Power gating candidates.** MatE during memory-bound phases, TIU when eviction is idle. If you implement gating, the domain boundaries must be contiguous regions fixed at [[Floorplanning]] — this cannot be retrofitted.
-
-## Student tapeout notes
-
-- **GF180MCU (SSCS Chipathon)** — few metal layers means the PDN and signal routing compete hard for the same resource. Start with a coarser grid than a modern-node instinct suggests, then tighten only where rail analysis demands it. Check pad count early: power pads are a real constraint on a shuttle slot.
-- **Sky130** — good for iterating the PDN script; OpenLane exposes `FP_PDN_VPITCH`, `FP_PDN_HPITCH`, `FP_PDN_VWIDTH`, `FP_PDN_HWIDTH`, which map directly onto the `add_stripes` parameters above.
-- **N16FFC** — FinFET current density limits are tighter and EM rules stricter. Assume the open-PDK grid will need rework for the private overlay; keep the PDN script parameterized so pitch and width are variables, not literals.
-- **OpenROAD equivalent** — the `pdn` module builds the same structure from a config file. Same concepts, different syntax.
-
----
-
-# References
-
-- **Cadence *Innovus User Guide*, power planning and rail analysis chapters** — authoritative for every command above
-- **Cadence *Voltus IC Power Integrity Solution* documentation** — the signoff-grade rail analysis tool in our chamber flow
-- **Kahng, Lienig, Markov, Hu — *VLSI Physical Design*** — power distribution and reliability fundamentals
-- **JEDEC / foundry EM design guides** — Black's equation and the current density limits you must actually meet
-- **OpenROAD `pdn` module docs** — readable open-source PDN generation
-
----
-
 *See also:* [[Floorplanning]] · [[Placement]] · [[Signoff]] · [[Physical Design]]

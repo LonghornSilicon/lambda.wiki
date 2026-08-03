@@ -117,11 +117,11 @@ report_area
 create_place_blockage -area {400 400 600 600} -type partial -density 50
 
 # Keep a group of cells together
-create_guide -name acu_ctrl -area {100 100 400 400}
-add_to_guide -guide acu_ctrl -insts {u_ctrl/*}
+create_guide -name ctrl_group -area {100 100 400 400}
+add_to_guide -guide ctrl_group -insts {u_ctrl/*}
 
 # Protect critical cells from being moved
-set_dont_touch [get_cells u_mate/pe_array/*] true
+set_dont_touch [get_cells u_datapath/array/*] true
 ```
 
 ---
@@ -165,34 +165,6 @@ set_dont_touch [get_cells u_mate/pe_array/*] true
 - **Keep realistic clock uncertainty** pre-CTS so the optimizer leaves margin for the skew it can't see yet.
 - **If placement can't close, look upstream.** Persistent failure is a floorplan message, not a call for more effort levels.
 - **Save the database before each experiment** so you can compare rather than guess.
-
----
-
-# Longhorn Silicon Notes
-
-- **MatE PE array — resist the placer.** A systolic array should be placed as a **regular grid**, not left to an analytical placer that will smear it into an amorphous blob. Use guides per PE row/column so the array keeps its structure. Regularity keeps wire lengths uniform and predictable, which is exactly what makes the array timable.
-- **The array boundary is where the work is.** Interior PE connections are short and easy. Operand broadcast into the array and result drain out of it are the congested, timing-critical nets. Give them attention and routing room.
-- **Cluster VECU near MatE's score output.** The softmax round trip (MatE → VECU → MatE) is a strong candidate for the critical loop. Guide VECU logic to the array edge it serves.
-- **KVE codec logic should hug the KV SRAM banks.** The ChannelQuant encode/decode path sits between memory and compute in dataflow; keep it there in geometry.
-- **TIU is control-heavy, not datapath-heavy.** Expect higher Rent behavior and more congestion per gate than the array. Give it its own region and don't let it interleave with MatE.
-- **Watch buffer count on the broadcast networks.** High buffer insertion on activation/weight broadcast is the placer telling you the array is physically too spread out — a [[Floorplanning]] signal.
-
-## Student tapeout notes
-
-- **GF180MCU (SSCS Chipathon)** — few routing layers means congestion appears at much lower utilization than modern-node intuition suggests. Target 60–70% density and treat congestion as the primary constraint.
-- **Sky130** — good for fast placement iteration with open tools.
-- **OpenLane/LibreLane mapping** — `PL_TARGET_DENSITY` is the density target, `PL_BASIC_PLACEMENT` toggles effort, `PL_RESIZER_*` variables control the equivalent of `opt_design`. OpenROAD's `gpl` (global) and `dpl` (detailed) modules are readable implementations of the algorithms above.
-- **Practical advice** — run placement on one PE before the whole array. Congestion and timing problems are far easier to understand at small scale, and everything you learn transfers.
-
----
-
-# References
-
-- **Kahng, Lienig, Markov, Hu — *VLSI Physical Design*** — the placement chapters cover analytical placement and legalization properly
-- **Markov, Hu, Kim (2015), "Progress and Challenges in VLSI Placement Research," *Proc. IEEE*** — clear survey connecting academic algorithms to production tools
-- **Cadence *Innovus User Guide*, placement and optimization chapters** — authoritative for the commands above
-- **OpenROAD `gpl` / `dpl` module docs** — open-source global and detailed placement you can actually read
-- **ISPD placement contest reports** — public benchmarks and state-of-the-art algorithm descriptions
 
 ---
 

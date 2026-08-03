@@ -138,7 +138,7 @@ Archive enough that someone can rebuild this exact database in a year:
 - Full logs from every flow stage
 - The final database itself
 
-Our chamber pins tool versions deliberately for exactly this reason — record which ones you used.
+Pin tool versions deliberately rather than tracking whatever the default resolves to, and record exactly which ones produced the released database.
 
 ---
 
@@ -168,38 +168,6 @@ Our chamber pins tool versions deliberately for exactly this reason — record w
 | Wrong GDS top cell name | Foundry rejects the submission |
 | Missing fill | Density DRC failure at the foundry, after your deadline |
 | No archive | Cannot reproduce or debug the silicon you receive |
-
----
-
-# Longhorn Silicon Notes
-
-Lambda's chipathon target hardens the decode attention datapath — Q·Kᵀ → softmax → P·V, plus KVE, TIU, and the ACU gate. Specific items to add to the generic list:
-
-- **Verify both precision modes.** The INT8/FP16 precision controller means two distinct datapath configurations. Timing, power, and functional verification must cover both. Signing off one mode is the highest-risk shortcut available here.
-- **KVE SRAM connectivity, pin by pin.** Macro power/ground pins are a recurring LVS failure. Check every bank explicitly rather than trusting `route_special`.
-- **Dynamic IR with a real decode trace.** The MatE array's sustained uniform switching is the worst case, and only a realistic workload trace exposes it. Get one from [[Verification]], not a synthetic pattern.
-- **Clock domain crossings** between KVE and the compute array — declared, verified, and covered by STA.
-- **Array boundary DRC.** The operand-broadcast and result-drain regions at MatE's edges are the congested areas from [[Routing]] and therefore the likeliest DRC hotspots.
-- **Metal density across the array.** A uniformly dense regular array plus sparse surroundings hits density limits at both ends.
-- **Reference model parity.** Confirm the taped-out RTL still matches the Python golden model. The repo's lab-notebook standard requires this evidence recorded, not asserted.
-
-## Student tapeout notes
-
-- **The shuttle deadline is immovable.** Unlike an internal schedule, a shuttle slot does not slip for you. Work backwards from the submission date and put the signoff freeze at least two weeks earlier than feels necessary.
-- **GF180MCU submission** — the shuttle organiser will run their own DRC/LVS on your GDSII and reject it if unclean. Their acceptance is the real gate, not your local run. Full-chip assembly is in `chip/pdk/gf180/`.
-- **Padring first, not last.** Pad count and pitch can force the die to grow independently of core area. Discovering this late is a common and expensive student mistake — check it during [[Floorplanning]].
-- **Do a dry-run tapeout.** Take a trivial design — an inverter ring oscillator — all the way through DRC, LVS, and GDS submission format early in the project. It surfaces flow and submission problems while there is still time to fix them, and it is far cheaper than discovering them with the real design.
-- **Two people, out loud.** Walk this checklist with a partner reading items aloud. It catches things silent review does not.
-
----
-
-# References
-
-- **Foundry / shuttle submission guidelines** — the authoritative requirements list; read it early, not at the deadline
-- **Cadence *Pegasus*, *Tempus*, *Voltus* user guides** — how each signoff check is run
-- **Efabless / SSCS Chipathon documentation** — open-shuttle submission requirements and precedents
-- **SkyWater and GF180MCU PDK documentation** — rule decks and required deliverables
-- **Kahng, Lienig, Markov, Hu — *VLSI Physical Design*** — for the concepts behind each check
 
 ---
 

@@ -178,32 +178,4 @@ The jump from pre-route to post-route timing is often unpleasant — estimated p
 
 ---
 
-# Longhorn Silicon Notes
-
-- **MatE's array boundary is the routing hotspot.** PE-to-PE connections inside the array are short and local — nearly free. The operand broadcast entering the array and the result drain leaving it are wide, high-activity, and timing-critical. Reserve upper-layer resource for them and consider NDRs on the broadcast buses.
-- **KV cache buses are wide and fast.** The KVE↔MatE data path is high bandwidth by design. These are prime candidates for layer promotion and, if crosstalk shows up, for shielding.
-- **SRAM macros block lower layers.** Routing over KVE banks must use whatever layers the macro abstract leaves free. Check the abstract early — this constrains how much over-macro routing is available and can force detours you didn't plan for.
-- **Watch crosstalk on the broadcast networks.** Long parallel wide buses switching at high activity every cycle is exactly the aggressor pattern SI analysis flags.
-- **Clock and high-activity data compete for the same good layers.** Decide the layer budget deliberately rather than letting the router arbitrate.
-
-## Student tapeout notes
-
-- **GF180MCU (SSCS Chipathon)** — this is the big one. A thin metal stack means routing resource is genuinely scarce, and the PDN ([[Power Planning]]) is competing for it. Congestion will appear at utilizations that would be comfortable in a modern node. Plan for 60–70% and treat routability as the binding constraint on array size.
-- **Sky130** — more layers than GF180, good for practising the flow.
-- **N16FFC** — double patterning on lower layers adds colouring constraints, and lower-metal resistance makes layer promotion essential rather than optional.
-- **OpenROAD equivalent** — `grt` (global, FastRoute) and `drt` (detailed, TritonRoute). `ROUTING_CORES`, `GRT_ADJUSTMENT`, and the `DRT` variables in OpenLane control the equivalent behaviour. TritonRoute is genuinely readable if you want to understand what a detail router does.
-- **Practical advice** — route one PE, look at the actual geometry in the GUI, and find the DRC violations by hand once. It makes every later log message legible.
-
----
-
-# References
-
-- **Cadence *Innovus User Guide*, NanoRoute chapters** — authoritative for the commands above
-- **Kahng, Lienig, Markov, Hu — *VLSI Physical Design*** — global and detailed routing algorithms (maze routing, channel routing, Steiner trees)
-- **Cadence *Quantus* documentation** — parasitic extraction and what SPEF actually contains
-- **OpenROAD `grt` / `drt` (TritonRoute) docs** — open-source routers with published papers
-- **Foundry design rule manuals** — the actual rules; nothing substitutes for reading your PDK's DRM
-
----
-
 *See also:* [[Placement]] · [[Clock Tree Synthesis]] · [[Timing Closure]] · [[Signoff]] · [[Physical Design]]

@@ -194,34 +194,4 @@ That first row is the most important habit to build: **always compare net delay 
 
 ---
 
-# Longhorn Silicon Notes
-
-- **The likely critical paths in Lambda are local loops**, not long-haul routes: the MatE accumulator feedback, and the MatE→VECU→MatE softmax round trip. Both are decided by [[Placement]] proximity, which makes them useful-skew candidates — but only if launch and capture flops are physically close.
-- **Frequency is tokens/second.** Decode attention at batch 1 is latency-bound, so closure directly buys inference performance. This is not an abstract PPA metric here.
-- **Check both precision modes.** The INT8/FP16 precision controller activates different datapath widths. Timing must close in both; the critical path may differ between them, and closing only the mode you tested is a real risk.
-- **The KVE↔MatE operand path** is wide and bandwidth-critical. If it shows large net delay relative to cell delay, that's a floorplan message about SRAM placement, not a signal to upsize buffers.
-- **TIU is control logic** — expect deeper logic cones and different failure modes than the regular array. Give it its own path group.
-- **Clock domain crossings** between KVE and the compute array must be declared asynchronous in [[Design Constraints]], or STA will report meaningless violations across them.
-
-## Student tapeout notes
-
-- **GF180MCU (SSCS Chipathon)** — a mature node with generous timing at modest frequencies. Don't chase aggressive targets; pick a frequency that closes comfortably and spend the effort on routability and [[Signoff]] instead. Hold violations still matter completely.
-- **Sky130** — good for learning the setup/hold iteration loop cheaply.
-- **N16FFC** — OCV derating matters much more, wire delay dominates, and low-Vt leakage is a real budget item. Expect the closure effort to be qualitatively harder than the open-PDK proxies suggest.
-- **OpenROAD equivalent** — OpenSTA does the analysis (`report_checks`, `report_wns`, `report_tns`), and the `rsz` resizer module does the optimization. Same concepts; fewer automated fixing techniques, so more manual work.
-- **Practical advice** — the single most useful skill is reading a timing report and deciding "physical or logical?" from the net-vs-cell delay split. Practise it on a small block until it's automatic.
-
----
-
-# References
-
-- **Bhasker & Chadha — *Static Timing Analysis for Nanometer Designs*** — the definitive practical STA book; read the setup/hold and OCV chapters carefully
-- **Cadence *Tempus* user guide** — signoff STA, CPPR, and AOCV/POCV in our chamber flow
-- **Cadence *Innovus User Guide*, optimization chapters** — what `opt_design` actually does at each stage
-- **Synopsys *PrimeTime* user guide** — the industry reference STA tool; concepts transfer directly
-- **OpenSTA documentation** — open-source STA with readable source
-- **Weste & Harris — *CMOS VLSI Design*** — timing fundamentals from the circuit level up
-
----
-
 *See also:* [[Design Constraints]] · [[Clock Tree Synthesis]] · [[Routing]] · [[Signoff]] · [[Physical Design]]
