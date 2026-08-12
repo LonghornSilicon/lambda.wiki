@@ -246,9 +246,203 @@ Use it when a block is timing-limited rather than area-limited, drives long or h
 
 ---
 
+# 3. IPs / Macros
+
+Beyond the standard cells, the PDK ships two hard IP families: the `gf180mcu_fd_io` pad library and the `gf180mcu_fd_ip_sram` memory macros. Both are 5V Green-process designs characterized over the same three voltage families as the standard cells.
+
+---
+
+## 3.1 I/O Library
+
+`gf180mcu_fd_io` — 5V wide-range inline non-CUP GPIO. The library covers bidirectional and input-only pads, analog signal pads, IO and core supply pads, and the corner/filler/breaker cells needed to close a padring.
+
+### Technology options
+
+| Parameter | Value |
+|---|---|
+| Metal stack | 3LM, 4LM, 5LM |
+| Top metal thickness | 6 kÅ, 9 kÅ |
+| Design grid | 0.005 µm |
+| Bond pad | Non-CUP (pad opening 60 × 60 µm) |
+
+The pad is non-CUP — no circuitry under the bond pad — because of a design manual restriction on 3LM. That restriction propagates to the 4LM and 5LM variants, so it applies whichever stack you pick.
+
+Devices used: `nmos_6p0`, `pmos_6p0`, `pn_6p0`, `np_6p0`, `ppolyf_u`, `nmoscap_6p0`, `nmos_6p0_sab`, `pmos_6p0_sab`.
+
+### Cell list
+
+| Type | Cell | Description | Size (H × W, µm) |
+|---|---|---|---|
+| Bidirectional | `gf180mcu_fd_io__bi_t` | Programmable 4/8/12/16 mA tri-state output, fast/slow slew, pull-up/down, CMOS or Schmitt input | 350 × 75 |
+| Bidirectional | `gf180mcu_fd_io__bi_24t` | Fixed 24 mA tri-state output, otherwise as `bi_t` | 350 × 75 |
+| Input | `gf180mcu_fd_io__in_c` | CMOS input only, pull-up/down | 350 × 75 |
+| Input | `gf180mcu_fd_io__in_s` | Schmitt trigger input only, pull-up/down | 350 × 75 |
+| Analog | `gf180mcu_fd_io__asig_5p0` | 5V analog pad, double diode protection, 10 mA DC | 350 × 75 |
+| Power | `gf180mcu_fd_io__dvdd` | Supply cell, 60 mA DC | 350 × 75 |
+| Power | `gf180mcu_fd_io__dvss` | Ground cell, 60 mA DC | 350 × 75 |
+| Corner | `gf180mcu_fd_io__cor` | Corner cell | 355 × 355 |
+| Filler | `gf180mcu_fd_io__fillnc` | Filler for gaps under 1 µm | 350 × 0.1 |
+| Filler | `gf180mcu_fd_io__fill1` / `fill5` / `fill10` | 1 / 5 / 10 µm fillers | 350 × 1/5/10 |
+| Breaker | `gf180mcu_fd_io__brk2` / `brk5` | 2 / 5 µm breaker with VSS | 350 × 2/5 |
+
+The 350 µm cell height includes the bonding pad.
+
+> **`fillnc` cannot stand alone.** It must be paired with a `filln` cell where n ≥ 2. A padring that closes a sub-micron gap with a bare `fillnc` will fail.
+
+### Control pins
+
+`bi_t` and `bi_24t` are configured entirely from the core side:
+
+| IE | OE | Behavior |
+|---|---|---|
+| 0 | 0 | Input and output disabled |
+| 0 | 1 | Output enabled |
+| 1 | 0 | Input enabled |
+| 1 | 1 | **Disallowed** |
+
+| PU | PD | Resistive pulling |
+|---|---|---|
+| 0 | 0 | Normal CMOS |
+| 0 | 1 | Pull down |
+| 1 | 0 | Pull up |
+| 1 | 1 | Normal CMOS |
+
+| PDRV1 | PDRV0 | Output drive | | CS | Input type | | SL | Output slew |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 0 | 4 mA | | 0 | CMOS buffer | | 0 | Fast |
+| 0 | 1 | 8 mA | | 1 | Schmitt trigger | | 1 | Slow |
+| 1 | 0 | 12 mA | | | | | | |
+| 1 | 1 | 16 mA | | | | | | |
+
+`PDRV0`/`PDRV1` exist only on `bi_t`; `bi_24t` is fixed at 24 mA. Note that `IE = OE = 1` is *disallowed*, not merely redundant — tie these off deliberately rather than letting synthesis pick.
+
+Other pins: `A` (data from core), `Y` (data to core), `PAD` (bond pad), `DVDD`/`DVSS` (output driver supplies), `VDD`/`VSS` (pre-drive supplies). Analog pads expose `ASIG5V` and `PAD` only.
+
+### Specifications
+
+| Parameter | Min | Typ | Max | Unit |
+|---|---|---|---|---|
+| I/O DC supply voltage | 4.5 | 5 | 5.5 | V |
+| Junction temperature | -40 | 25 | 125 | °C |
+
+| Protection | Target |
+|---|---|
+| HBM | 2000 V |
+| MM | 200 V |
+| CDM | 500 V |
+| Latch-up (JESD78B) | ±100 mA @ 25–125 °C |
+
+**Output propagation delay** (A → PAD, DVDD 4.5–5.5V, -40 to 125 °C), max:
+
+| Configuration | Cload | Max delay |
+|---|---|---|
+| 4 mA, slow slew | 30 pF | 12 ns |
+| 4 mA, fast slew | 30 pF | 11 ns |
+| 16 mA, slow slew | 30 pF | 10 ns |
+| 16 mA, fast slew | 30 pF | 7 ns |
+| 24 mA, slow slew | 50 pF | 10 ns |
+| 24 mA, fast slew | 50 pF | 7 ns |
+
+At 16 mA and fast slew, `bi_t` is rated for 100 MHz into 30 pF. In practice the 7–12 ns pad delay dominates any off-chip interface budget — account for it in [[Design Constraints]] rather than discovering it at [[Signoff]].
+
+**Characterization corners** — 12 corners, note the different voltage points from the standard cells (2.97/3.63V and 2.25/2.75V rather than 3.0/3.6V and 1.62/1.98V):
+
+| Process | DVDD | Temperature |
+|---|---|---|
+| SS | 4.5V | 125 °C |
+| FF | 5.5V | -40 °C |
+| TT | 5.0V | 25 °C |
+| FF* | 5.5V | 125 °C |
+| SS | 2.97V | 125 °C |
+| FF | 3.63V | -40 °C |
+| TT | 3.3V | 25 °C |
+| FF* | 3.63V | 125 °C |
+| SS | 2.25V | 125 °C |
+| FF | 2.75V | -40 °C |
+| TT | 2.5V | 25 °C |
+| FF* | 2.75V | 125 °C |
+
+`FF*` is the worst-case leakage corner.
+
+---
+
+## 3.2 SRAM Macros
+
+`gf180mcu_fd_ip_sram` — four synchronous single-port macros, all 8 bits wide with a mux-8 architecture, built on a 13.5 µm² 6T bitcell in the 5V Green device with 5V periphery.
+
+| Macro | Organization | Address | Width µm | Height µm | Area µm² |
+|---|---|---|---|---|---|
+| `gf180mcu_fd_ip_sram__sram64x8m8wm1` | 64 × 8 (64 B) | `A[5:0]` | 431.86 | 232.88 | 100 572 |
+| `gf180mcu_fd_ip_sram__sram128x8m8wm1` | 128 × 8 (128 B) | `A[6:0]` | 431.86 | 268.88 | 116 119 |
+| `gf180mcu_fd_ip_sram__sram256x8m8wm1` | 256 × 8 (256 B) | `A[7:0]` | 431.86 | 340.88 | 147 212 |
+| `gf180mcu_fd_ip_sram__sram512x8m8wm1` | 512 × 8 (512 B) | `A[8:0]` | 431.86 | 484.88 | 209 400 |
+
+All four are the same width; only height grows. 512 × 8 is the largest available — there is no denser option in this PDK, so capacity above 512 bytes is bought by tiling macros.
+
+> **Docs bug:** all four datasheet pages list the address port as `A[6:0]`. Only the 128 × 8 macro is correct. The widths above come from the RTL in the IP repository (`cells/<macro>/<macro>.v`), which is authoritative.
+
+### Shared features
+
+- Operating voltage 1.62 – 5.50V, temperature -40 to 125 °C
+- Bit write mask, separate data-in and data-out ports
+- Self-timed operation to reduce power
+- **Minimum 3 metal layers required: Metal1, Metal2, Metal3**
+
+### Ports
+
+| Signal | Direction | Function |
+|---|---|---|
+| `CLK` | in | Rising edge triggers the operation; all inputs latched on the rising edge |
+| `CEN` | in | Memory enable, **active low**. High deactivates the macro but retains state. Must be high before the first running cycle |
+| `A[n:0]` | in | Address |
+| `GWEN` | in | Global write enable, active low. Low = write cycle, high = read cycle |
+| `WEN[7:0]` | in | Bit write mask, active low. Selects which bits of `D` are written |
+| `D[7:0]` | in | Data in |
+| `Q[7:0]` | out | Data out |
+| `VDD` / `VSS` | power | Supply and ground |
+
+| CEN | GWEN | WEN | Mode |
+|---|---|---|---|
+| H | X | X | Standby — outputs hold |
+| L | H | X | Read — `Q` driven from the addressed word |
+| L | L | H | Write — outputs hold |
+| L | L | L | Masked write — outputs hold |
+
+Three active-low controls in a row (`CEN`, `GWEN`, `WEN`) is the usual source of first-bringup bugs. `CEN` high before the first cycle is a requirement, not a suggestion.
+
+### Timing (5V family)
+
+Min clock period and clock-to-Q, in ns:
+
+| Macro | Tcyc @ TT 5.0V 25 °C | Tcyc worst | Clock→Q @ TT (Tah / Tal) | Clock→Q worst |
+|---|---|---|---|---|
+| 64 × 8 | 5.75 | 10.28 | 4.34 / 4.48 | 7.80 / 8.06 |
+| 128 × 8 | 5.88 | 10.55 | 4.43 / 4.57 | 7.95 / 8.22 |
+| 256 × 8 | 6.12 | 11.00 | 4.57 / 4.72 | 8.25 / 8.51 |
+| 512 × 8 | 6.08 | 11.89 | 4.86 / 5.01 | 8.80 / 9.06 |
+
+Worst case is SS 4.5V 125 °C except on the 512 × 8, whose databook row repeats 11.8901 in both the SS/-40 °C and FF/-40 °C columns — that looks like a transcription error upstream, so confirm against the `.lib` before budgeting against it. Either way, a ~10–12 ns access on the slow corner caps a single-cycle SRAM path around 85–100 MHz, well above where GF180 logic closes.
+
+The 1.8V family is dramatically slower — clock-to-Q on the 512 × 8 runs 17–41 ns depending on corner, against 4.9–9.1 ns at 5V. Do not size a low-voltage design from the 5V numbers.
+
+### Views and corners
+
+Each macro ships `.v`, `.lef`, `.gds`, `.cdl`, plus 15 `.lib` files on exactly the same corner grid as the standard cells (`{ss,tt,ff}_{n40C,025C,125C}_{1v62…5v50}`), so memory and logic can share MMMC views in [[Timing Closure]] without re-deriving corners.
+
+### Integration notes
+
+- **Power pins land on Metal3.** If the core straps run on Metal4, the PDN must bridge Metal3 → Metal4 explicitly or LVS will report the macro floating.
+- Macros are hard blocks: place them during [[Floorplanning]], not [[Placement]], and add halos plus routing blockages over the footprint.
+- The `CLK` pin is a heavy load — 297 fF at 5V on the 512 × 8, roughly 90× a `dffq_1` clock pin. Budget for it in [[Clock Tree Synthesis]] rather than letting CTS discover it.
+
+---
+
 # References
 
 - [GF180MCU PDK — Digital Libraries](https://gf180mcu-pdk.readthedocs.io/en/latest/digital/Digital.html)
+- [GF180MCU PDK — IPs / Macros](https://gf180mcu-pdk.readthedocs.io/en/latest/IPs/ips.html)
+- [`gf180mcu_fd_io` datasheet](https://gf180mcu-pdk.readthedocs.io/en/latest/IPs/IO/gf180mcu_fd_io/index.html)
+- [`gf180mcu_fd_ip_sram` datasheets](https://gf180mcu-pdk.readthedocs.io/en/latest/IPs/SRAM/gf180mcu_fd_ip_sram/index.html)
 - [7-track standard cells databook](https://gf180mcu-pdk.readthedocs.io/en/latest/digital/standard_cells/gf180mcu_fd_sc_mcu7t5v0/index.html)
 - [9-track standard cells databook](https://gf180mcu-pdk.readthedocs.io/en/latest/digital/standard_cells/gf180mcu_fd_sc_mcu9t5v0/index.html)
 - [PDK repository](https://github.com/fossi-foundation/gf180mcu-pdk)
