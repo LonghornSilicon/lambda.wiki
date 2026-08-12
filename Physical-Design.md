@@ -16,6 +16,7 @@ The Physical Design team is responsible for transforming the verified RTL into a
 - [[Signoff]]
 - [[Tapeout Checklist]]
 - [[GF180MCU PDK]]
+- [[SKY130 PDK]]
 
 ---
 
