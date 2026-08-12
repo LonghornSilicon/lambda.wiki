@@ -437,6 +437,196 @@ Each macro ships `.v`, `.lef`, `.gds`, `.cdl`, plus 15 `.lib` files on exactly t
 
 ---
 
+# 4. Physical Verification
+
+The PDK's physical verification chapter is the GlobalFoundries *0.18UM 3.3V/(5V)6V MCU Technology Topological and Reliability Design Rules* design manual — 16 chapters plus two appendices. The DRC and LVS decks shipped with the PDK implement most of it, so a clean Magic/Netgen run covers the majority of what follows. This section pulls out the parts that bite a digital place-and-route flow; the analog device rules (chapter 10), SRAM core cells (11), and scribe line and guard ring rules (12) are only relevant if you are drawing custom layout or your own padring.
+
+---
+
+## 4.1 Layout ground rules
+
+| Rule | Value |
+|---|---|
+| Units | Microns; drawn dimensions equal finished silicon dimensions |
+| Grid | 0.005 µm — off-grid geometry causes snapping issues during fracturing |
+| Bends | 90° and 45° only, for poly and metal |
+| Notches | No geometry notch smaller than the allowed minimum spacing |
+| Defaults | All dimensions are minimums unless stated otherwise |
+
+The 0.005 µm grid matches the standard cell layer grid from section 2, so a P&R flow on the library's own pin grid stays legal by construction.
+
+---
+
+## 4.2 Antenna rules
+
+An antenna is every conducting structure on the same layer and electrical node that reaches active area only through layers *below* it. Ratios are perimeter-area (or via/contact area) to the connected gate oxide area:
+
+| Rule | Check | Max ratio |
+|---|---|---|
+| ANT.1 | Poly2 to gate oxide | 200 |
+| ANT.2 – ANT.7 | Metal1 … MetalTop to gate oxide | 400 |
+| ANT.8 | Contact area to gate oxide | 10 |
+| ANT.9 – ANT.13 | Via1 … Via5 area to gate oxide | 20 |
+| ANT.14 | Metal above a MIM to MIM area | 400 |
+| ANT.15 | Via above a MIM to MIM area | 20 |
+
+Three accepted repairs, in the order a router should try them:
+
+1. **Jog to a higher metal** — break the offending metal near the gate and route the long span on an upper layer.
+2. **Add an antenna diode** (ANT.16) — NCOMP/substrate for an NMOS gate, PCOMP/nwell for a PMOS gate, reverse-biased between the failing line and substrate. This is what `gf180mcu_fd_sc_mcu7t5v0__antenna` is for.
+3. Reduce the via count on the node.
+
+When a diode is present, the check re-runs with an enlarged effective gate area: `gate area + MF × (COMP area on that node)`, where **MF = 2 for thin gate and MF = 15 for thick gate** (`DUALGATE`). Since the standard cells are 5V thick-gate devices, one diode buys a large amount of margin — which is why antenna violations on GF180 digital blocks usually clear with a single diode insertion pass.
+
+---
+
+## 4.3 Density and dummy fill
+
+Both active and metal layers have minimum density requirements, enforced by fill.
+
+**Dummy metal (13.3)** — checked in a 200 × 200 µm window stepped every 100 µm; fill is added when total die metal density falls below **30%**.
+
+| Rule | Description | Value |
+|---|---|---|
+| DM.1 | Dummy metal line width/length | 2.0 µm |
+| DM.2a | Min dummy metal space (layout) | 1.2 µm |
+| DM.2b | Min dummy metal space (DRC) | 0.98 µm |
+| DM.2c | Min space for thick top metal (3 µm) | 2.0 µm |
+| DM.3 | Min space, dummy metal to circuit metal | 2.0 µm |
+| DM.4 / DM.5 | Dummy metal to next / previous metal layer | 1 µm |
+| DM.6 / DM.7 | Overlap with adjacent metal layers | Not allowed |
+| DM.8 | Keep-out from MIM, poly fuse, metal fuse, PMNDMY, MTP, OTP areas | 6 µm |
+| DM.9 | Consecutive layers must not use identical fill patterns | 0.5 µm offset |
+| DM.10 | Offset between dummy metal of the same layer | 0.5 µm |
+
+**Dummy COMP (13.1)** — required for STI planarization. Minimum global active density (COMP + dummy COMP) is **25%**; gaps of 20 µm or more between active polygons must be filled with a staggered array of 5 × 5 µm squares.
+
+Use the `PMNDMY` mark layer to block dummy metal generation and `NDMY` to block dummy COMP, in critical analog or RF areas. Both are exclusion markers you draw; they are not automatic.
+
+DM.2a, DM.9, and DM.10 are in Appendix B — **not coded in the DRC deck**. A fill run can satisfy the checker and still violate them.
+
+---
+
+## 4.4 Electromigration
+
+Rules target a lifetime of T₀.₁ > 100 000 hours at 85 °C junction temperature, across metal, vias, and contacts.
+
+**Maximum line current density per drawn width (mA/µm):**
+
+| Layer | Direction | 85 °C | 110 °C | 125 °C |
+|---|---|---|---|---|
+| Metal1 – (Top-1) | Unidirectional | 2.09 | 1.00 | 0.67 |
+| Metal1 – (Top-1) | Bidirectional | 3.14 | 1.50 | 1.00 |
+| MetalTop 6 kÅ | Unidirectional | 3.30 | 1.60 | 1.07 |
+| MetalTop 6 kÅ | Bidirectional | 5.03 | 2.40 | 1.60 |
+| MetalTop 9 kÅ | Unidirectional | 3.77 | 1.80 | 1.21 |
+| MetalTop 9 kÅ | Bidirectional | 5.66 | 2.70 | 1.82 |
+| MetalTop 11 kÅ | Unidirectional | 4.50 | 2.20 | 1.50 |
+| MetalTop 11 kÅ | Bidirectional | 7.00 | 3.00 | 2.20 |
+| MetalTop 30 kÅ | Unidirectional | 16.52 | 8.01 | 5.37 |
+| MetalTop 30 kÅ | Bidirectional | 24.78 | 12.02 | 8.06 |
+
+**Maximum current per contact/via (mA):**
+
+| Structure | Direction | 85 °C | 110 °C | 125 °C |
+|---|---|---|---|---|
+| POLY2 contact | Uni / Bi | 0.43 / 0.65 | 0.21 / 0.30 | 0.14 / 0.21 |
+| COMP contact | Uni / Bi | 0.58 / 0.87 | 0.28 / 0.42 | 0.18 / 0.28 |
+| Via1–Via5 (0.26 µm) | Uni / Bi | 0.58 / 0.87 | 0.28 / 0.42 | 0.18 / 0.28 |
+
+Below 110 °C, other temperatures scale as `I = I₀·[exp(Ea/k·(1/T − 1/T₀))]^(1/n)` with T₀ = 110 °C, Ea = 0.7 eV, n = 2.
+
+Two consequences for [[Power Planning]]: the derate from 85 °C to 125 °C is roughly **3×** on every layer, so a strap width sized at 85 °C is badly undersized for a 125 °C spec; and at 0.18 mA per via on the slow corner, current-carrying connections need via *arrays*, not single vias — count them explicitly on the PDN.
+
+---
+
+## 4.5 Metal slotting
+
+Wide metal must be slotted for stress relief.
+
+| Rule | Description | Value |
+|---|---|---|
+| MSLOT.1 | Max metal width without slotting | 30 µm |
+| MSLOT.2 | Min slot width | 2 µm |
+| MSLOT.3 | Slot length | 10 – 250 µm |
+| MSLOT.4 | Slot space | 10 – 30 µm |
+| MSLOT.5 | Min slot to metal edge | 10 µm |
+| MSLOT.6 | Multiple slots spanning the width must be staggered | — |
+| MSLOT.7 / MSLOT.8 | Min space from via-n / via-(n-1) / contact to metal-n slot | 0.2 µm |
+| MSLOT.9 | Min distance from pad, MIM, fuse, and UBM structures | 5 µm |
+| MSLOT.10 | Slot mark on a metal hole of the same layer | Not allowed |
+
+Slots are drawn as *mark layers* (`Metal1_Slot` … `MetalTop_Slot`), not as physical holes — the foundry generates the holes by logic operation. Slots must run parallel to current flow. This matters directly for a wide power ring or trunk: anything over 30 µm needs slot marks, and MSLOT.6 is one of the rules Appendix B lists as not coded.
+
+---
+
+## 4.6 Latch-up
+
+The core rules (LU.1 – LU.4) all constrain **maximum well-tap spacing** — the distance from any point on a COMP boundary to the nearest tap. The limit depends on how close the nearest opposite-type diffusion sits (`x` or `y` below):
+
+| Nearest opposite diffusion | Max tap spacing (LV) | Max tap spacing (MV) |
+|---|---|---|
+| ≥ 2.0 µm | 50 µm | 15 µm |
+| 1.0 – 2.0 µm | 30 µm | 15 µm |
+| < 1.0 µm | 15 µm | 15 µm |
+
+Medium-voltage devices — which is what these standard cells are — are pinned at **15 µm regardless of spacing**. The library's `filltie` cell exists to satisfy this; tap placement is a fill problem, not something to leave to chance in [[Placement]]. LU.7 through LU.10 are guidelines and are explicitly not codeable, so a clean DRC does not mean latch-up was fully checked.
+
+---
+
+## 4.7 Chip operating limits
+
+| Limit | Value |
+|---|---|
+| Operating temperature | -40 °C to 125 °C |
+| Supply overshoot tolerance | 10% over nominal (3.3V LV, 5V/6V HV) |
+| Max burn-in junction temperature | 150 °C |
+| Max burn-in voltage | 1.1 × VDD |
+
+HV drain and gate voltages must likewise stay within 10% of the maximum operating voltage. The manual calls out hot-carrier degradation specifically for circuits with high capacitive load, high fanout, or slow input ramps — pad drivers and clock trees by name — and recommends partitioning nets with fanout above 10. That is one more argument for the drive-strength ladder and `clkbuf` cells from section 2 rather than letting a few large drivers carry everything. Operation below 0 °C carries additional HCI caveats.
+
+---
+
+## 4.8 Bond pad and circuit-under-pad
+
+| Rule | Constraint |
+|---|---|
+| CUP.1a | CUP is **not allowed** with wedge-type wire bonding |
+| CUP.1 | With ball bonding or bumping, all FEOL is allowed under the pad |
+| CUP.2 / CUP.3 | Min width and space of bond pad metal — 1 µm |
+| CUP.5 | Top vias directly under the pad opening — not allowed |
+| CUP.6 | Ring of top vias around the opening to MetalTop-1, min 0.5 µm from the opening |
+| CUP.7c | Via clusters of 3 × 3 or smaller; a "sea of vias" is not allowed |
+| CUP.7d | Min via space within arrays — 0.3 µm |
+| CUP.4 | No strain-sensitive devices, matched pairs, or RF components under a pad (guideline) |
+
+Note this is why `gf180mcu_fd_io` is a **non-CUP** library (section 3.1) — the 3LM design manual restriction removes the option, so nothing goes under the pads regardless of bonding type.
+
+---
+
+## 4.9 Tapeout requirements
+
+Chapter 6 is short and absolute:
+
+- Layout databases must be **hierarchical GDSII**, cell-based.
+- **All** drawn and designer-generated GDS layers must be handed over — including mark layers — or DRC, waivers, and tapeout will not complete.
+- The design must pass DRC before submission.
+
+See [[Tapeout Checklist]] for our flow-side version of this.
+
+**Appendix B — rules not coded.** The design manual lists rules that the DRC deck does *not* implement. A clean run is necessary, not sufficient. The entries that touch a digital flow:
+
+- Metal slotting stagger (14.7.3.6 / MSLOT.6)
+- Dummy fill spacing and offset guidelines (DM.2a, DM.9, DM.10, DCF.2a, DCF.3, DCF.7a–d, DCF.9, DCF.10, DPF.2a, DPF.3)
+- Latch-up guidelines LU.7 – LU.10
+- Guard ring / seal ring construction (GR.9 partially coded, GR.10 not coded); chapter 11 scribe line and guard ring guidelines generally
+- Via and contact overlap guidelines for resistance variation (CO.6iii, Vn.3iii, Vn.4iii)
+- `DN.Note1`: 3.3V and 6V transistors may not share a DNWELL
+
+**Appendix A** lists every device backing the SPICE models and the LVS deck — `nfet_05v0` / `pfet_05v0` are the standard cell devices, mapped to the `nfet_06v0` / `pfet_06v0` models with a `V5_XTOR` mark layer. Worth checking when an LVS mismatch names a device you did not expect.
+
+---
+
 # References
 
 - [GF180MCU PDK — Digital Libraries](https://gf180mcu-pdk.readthedocs.io/en/latest/digital/Digital.html)
