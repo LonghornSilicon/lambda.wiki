@@ -4,7 +4,6 @@
   - [RTL](RTL)
   - [Verification](Verification)
   - [Physical Design](Physical-Design)
-    - [GF180MCU PDK](GF180MCU-PDK)
     - [Design Constraints](Design-Constraints)
     - [Floorplanning](Floorplanning)
     - [Power Planning](Power-Planning)
@@ -14,3 +13,4 @@
     - [Timing Closure](Timing-Closure)
     - [Signoff](Signoff)
     - [Tapeout Checklist](Tapeout-Checklist)
+    - [GF180MCU PDK](GF180MCU-PDK)

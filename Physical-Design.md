@@ -6,7 +6,6 @@ The Physical Design team is responsible for transforming the verified RTL into a
 
 # Documentation
 
-- [[GF180MCU PDK]]
 - [[Design Constraints]]
 - [[Floorplanning]]
 - [[Power Planning]]
@@ -16,6 +15,7 @@ The Physical Design team is responsible for transforming the verified RTL into a
 - [[Timing Closure]]
 - [[Signoff]]
 - [[Tapeout Checklist]]
+- [[GF180MCU PDK]]
 
 ---
 
